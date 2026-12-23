@@ -1,0 +1,87 @@
+# fxtwitter-mcp
+
+An MCP server that lets Claude read X posts without opening a browser. It covers the whole [FxTwitter API](https://docs.fxembed.com/api/twitter/), runs on Azure Container Apps, and only lets in apps that you approve with a password. Sign-in comes from [mcp-oauth-starter](https://github.com/brennick/mcp-oauth-starter).
+
+It only reads. It cannot post, like or follow, and it sees only what is public.
+
+## Tools
+
+| Tool | What it returns |
+| --- | --- |
+| `get_post` | One post, with its media, poll, quoted post and community note. Articles come in full. |
+| `get_thread` | A whole thread by one author |
+| `get_conversation` | A post, its thread and the replies |
+| `get_reposters` | Who reposted a post |
+| `get_profile` | Bio, counts, join date and verification |
+| `get_account_about` | Where an account is based and how often its name changed |
+| `get_user_posts` | A user's latest posts and reposts, with or without replies |
+| `get_user_articles` | A user's articles |
+| `get_user_media` | A user's posts with photos or videos |
+| `get_followers`, `get_following` | Who follows a user, and who they follow |
+| `get_trends` | What is trending |
+| `get_quotes`, `search_posts`, `search_users`, `typeahead` | Turned off by FxTwitter. See [Known limits](#known-limits). |
+
+Posts can be given as a link or an ID, and users as a handle, a profile link or `id:` and a numeric ID.
+
+Results are shortened to what you would want to read, because one page of replies is about 65 KB as FxTwitter sends it. Every tool that shortens has a `full` option that returns all of it. Lists return a `next_cursor` when there is more.
+
+## Deploy to Azure
+
+You need the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), signed in with `az login`. Then run:
+
+```sh
+./scripts/deploy-azure.sh
+```
+
+The first run generates your approval password and saves it in `.env`, which git ignores. When it is done it prints the URL of your server. Run it again to deploy a new version.
+
+It creates a resource group called `fxtwitter-mcp-rg` in West US 2 with a container registry, the Container App and its environment, a storage account with a small file share, a log workspace, and an identity that lets the app pull its image. To change the name or region, set `RESOURCE_GROUP`, `APP_NAME` or `LOCATION`. The other settings are in [.env.example](.env.example).
+
+To remove everything, delete the resource group.
+
+### What it costs
+
+The registry is about $5 a month. The app stops when nobody is using it, so it adds little on top, but the first call after a break has to wait for it to start. With `MIN_REPLICAS=1` it runs all the time, for about $8 a month more. These are West US 2 prices from December 2026.
+
+## Add it to Claude
+
+In Claude, open Settings, then Connectors, choose Add custom connector and paste the URL that the script printed. It ends in `/mcp`. Claude opens a page that asks for your approval password.
+
+Then paste an x.com link into a chat and ask about it.
+
+## Known limits
+
+- **Search is off.** FxTwitter turned off post search, user search, typeahead and quotes. The tools are here and will work when it turns them back on. Until then they return its error.
+- **Timelines need a workaround.** Since December 2026 FxTwitter [fails for every timeline without replies](https://github.com/FxEmbed/FxEmbed/issues/2850). `get_user_posts` then loads the timeline with replies and takes the replies out, so a page can have fewer posts than you asked for.
+- **Handles are not always found.** FxTwitter sometimes says "User not found" about accounts that exist, for minutes at a time. The server then tries the account's numeric ID, if it can find one. If it can't, you get an error that says to try later.
+- **One copy only.** Sign-ins are kept in one file, so the app never runs more than one replica. If an app renews its sign-in during a deploy, you may have to approve it again.
+- **Clients have to use a metadata document,** as Claude does. For one that registers itself, set `ALLOW_REGISTRATION=true`.
+
+## Development
+
+You need Python 3.11 or newer.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -e '.[dev]'
+pytest
+ruff check . && ruff format --check . && mypy
+```
+
+`pytest -m live` runs every tool against the real FxTwitter API.
+
+To run the server on your own computer:
+
+```sh
+export PUBLIC_URL=http://127.0.0.1:8000
+export APPROVAL_PASSWORD=$(python -c "import secrets; print(secrets.token_urlsafe(24))")
+echo $APPROVAL_PASSWORD
+fxtwitter-mcp
+```
+
+Then in a second terminal, from the same folder:
+
+```sh
+.venv/bin/fastmcp call http://127.0.0.1:8000/mcp get_post post=https://x.com/jack/status/20 --auth oauth
+```

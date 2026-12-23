@@ -1,0 +1,47 @@
+[project]
+name = "fxtwitter-mcp"
+version = "0.1.0"
+description = "Remote MCP server that reads X posts through the FxTwitter API"
+readme = "README.md"
+authors = [{ name = "Conner Brennick" }]
+requires-python = ">=3.11"
+dependencies = [
+    # OAuth sign-in. Pinned to a commit: move it forward deliberately and rerun the tests.
+    "mcp-oauth-starter @ https://github.com/brennick/mcp-oauth-starter/archive/cee3cee57852b4ff25f92ea54714d43a6e4e9c19.tar.gz",
+    "fastmcp>=4.2,<4.3",
+    "httpx2>=2.10",
+    "pydantic>=2.12",
+    "starlette>=1.2",
+]
+
+[project.optional-dependencies]
+dev = ["mypy>=1.18", "pytest>=8", "ruff>=0.14"]
+
+[project.scripts]
+fxtwitter-mcp = "fxtwitter_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fxtwitter_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -m 'not live'"
+markers = ["live: calls the real FxTwitter API. Run with: pytest -m live"]
+anyio_mode = "auto"
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT"]
