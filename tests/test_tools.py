@@ -148,6 +148,9 @@ async def test_profile_about_trends_and_typeahead(fx: FakeFxTwitter) -> None:
     trends = await call(fx, "get_trends", limit=1)
     assert trends == {"trends": [{"name": "#cats", "context": "Trending"}]}
 
+    fx.answers["/2/trends"] = {"code": 200, "trends": []}
+    assert "no trends right now" in (await call(fx, "get_trends"))["note"]
+
     fx.answers["/2/typeahead"] = {"code": 200, "users": [make_user()], "topics": [{"topic": "a"}]}
     found = await call(fx, "typeahead", query="ja", result_type="users,topics")
     assert found["users"][0]["screen_name"] == "jack"

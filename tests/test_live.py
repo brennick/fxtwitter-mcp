@@ -68,7 +68,8 @@ async def test_profile_and_trends() -> None:
     # By ID, because FxTwitter does not reliably find users by handle.
     assert (await call("get_profile", user="id:12"))["screen_name"] == "jack"
     assert (await call("get_account_about", user="jack"))["about_account"]["based_in"]
-    assert (await call("get_trends", limit=3))["trends"][0]["name"]
+    trends = await call("get_trends", limit=3)
+    assert trends["trends"] or trends["note"]
 
 
 @pytest.mark.parametrize(

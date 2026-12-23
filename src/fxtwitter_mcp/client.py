@@ -1,8 +1,8 @@
 """Calls to the FxTwitter API: https://docs.fxembed.com/api/twitter/"""
 
+import asyncio
 import re
 import time
-from contextlib import suppress
 from typing import Any, TypeVar
 
 import httpx2
@@ -18,6 +18,12 @@ CACHE_SECONDS = 10 * 60
 CACHE_PAGES = 32
 KNOWN_USERS = 10_000
 
+NO_SUCH_USER = (
+    "FxTwitter could not find this user, or has nothing of theirs to show. It sometimes says so "
+    "about accounts that exist. If the handle is right, read one of their posts first, which tells "
+    "this server their ID, or use id:<numeric user ID>, or try again later."
+)
+
 _POST_ID = re.compile(r"\d{2,20}")
 _POST_URL = re.compile(r"/(?:status|statuses|article)/(\d{2,20})(?!\d)")
 _HANDLE = re.compile(r"@?(\w{1,20})", re.ASCII)
@@ -32,9 +38,10 @@ _PROFILE_URL = re.compile(
 class FxTwitterError(Exception):
     """FxTwitter could not answer. The message is written for whoever asked."""
 
-    def __init__(self, code: int, message: str) -> None:
+    def __init__(self, code: int, message: str, reason: str | None = None) -> None:
         super().__init__(message)
         self.code = code
+        self.reason = reason
 
 
 def post_id(post: str) -> str:
@@ -112,7 +119,8 @@ class FxTwitterClient:
         code = said if isinstance(said, int) else response.status_code
         if code >= 400 or response.is_error:
             code = max(code, response.status_code)
-            raise FxTwitterError(code, _explain(code, _reason(body)))
+            reason = _reason(body)
+            raise FxTwitterError(code, _explain(code, reason), reason)
         self._learn_ids(body)
         return body
 
@@ -121,8 +129,8 @@ class FxTwitterClient:
     ) -> Json:
         """Call an endpoint under /2/profile/{user}.
 
-        For minutes at a time, FxTwitter says "User not found" about handles that do exist. The same
-        account still works by its numeric ID, so look for that before believing it.
+        FxTwitter often answers 404 for handles that exist but that it has not looked up lately.
+        Asking again does not help. Asking by numeric ID does, so look for that before giving up.
         """
         name = user.lower()
         if self._denied.get(name, 0) > time.monotonic():
@@ -133,15 +141,23 @@ class FxTwitterClient:
             if error.code != 404 or user.startswith("id:"):
                 raise
             if name not in self._ids:
-                # Posts often load when the profile does not, and they name their author.
-                with suppress(FxTwitterError):
-                    await self.get(f"/2/profile/{user}/media", count=1)
+                await self._look_for_id(user)
             if name not in self._ids:
+                if error.reason in (None, "User not found"):
+                    raise FxTwitterError(404, NO_SUCH_USER) from error
                 raise
         body = await self.get(f"/2/profile/{self._ids[name]}{endpoint}", reuse=reuse, **params)
         # Keep to the ID for now, so that the pages of a list all come from the same place.
         _put(self._denied, name, time.monotonic() + CACHE_SECONDS, KNOWN_USERS)
         return body
+
+    async def _look_for_id(self, user: str) -> None:
+        """Their posts name them, and sometimes load when nothing else does."""
+        await asyncio.gather(
+            self.get(f"/2/profile/{user}/media", count=1),
+            self.get(f"/2/profile/{user}/statuses", with_replies=True),
+            return_exceptions=True,
+        )
 
     def _learn_ids(self, body: Json) -> None:
         """Remember the ID of everyone who wrote something in this response."""
@@ -216,11 +232,6 @@ def _explain(code: int, reason: str | None) -> str:
         return f"FxTwitter did not accept the request.{said}"
     if code == 401:
         return f"FxTwitter is not allowed to see this. The account may be private.{said}"
-    if code == 404 and reason == "User not found":
-        return (
-            "FxTwitter could not find this user. It sometimes says so about accounts that exist. "
-            "If the handle is right, try again in a few minutes, or use id:<numeric user ID>."
-        )
     if code == 404:
         return f"FxTwitter found nothing there. It may be deleted, private or misspelled.{said}"
     if code == 429:

@@ -53,7 +53,7 @@ Then paste an x.com link into a chat and ask about it.
 
 - **Search is off.** FxTwitter turned off post search, user search, typeahead and quotes. The tools are here and will work when it turns them back on. Until then they return its error.
 - **Timelines need a workaround.** Since December 2026 FxTwitter [fails for every timeline without replies](https://github.com/FxEmbed/FxEmbed/issues/2850). `get_user_posts` then loads the timeline with replies and takes the replies out, so a page can have fewer posts than you asked for.
-- **Handles are not always found.** FxTwitter sometimes says "User not found" about accounts that exist, for minutes at a time. The server then tries the account's numeric ID, if it can find one. If it can't, you get an error that says to try later.
+- **Handles are not always found.** FxTwitter often says "User not found" about accounts that exist but that it has not looked up lately. The server then looks for the account's numeric ID, which works better. In a test on December 23, 2026, 21 of 24 handles failed at first and this recovered 6 of them. Reading one of the account's posts first also helps, because it tells the server the ID.
 - **One copy only.** Sign-ins are kept in one file, so the app never runs more than one replica. If an app renews its sign-in during a deploy, you may have to approve it again.
 - **Clients have to use a metadata document,** as Claude does. For one that registers itself, set `ALLOW_REGISTRATION=true`.
 

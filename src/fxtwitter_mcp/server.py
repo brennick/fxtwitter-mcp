@@ -348,7 +348,10 @@ def create_server(fxtwitter: FxTwitterClient, auth: AuthProvider | None = None) 
         body = await fxtwitter.get("/2/trends", type="trending", count=limit)
         if full:
             return body
-        return {"trends": [condense.trend(item) for item in body.get("trends") or []][:limit]}
+        trends = [condense.trend(item) for item in body.get("trends") or []][:limit]
+        if not trends:
+            return {"trends": [], "note": "FxTwitter has no trends right now. Try again later."}
+        return {"trends": trends}
 
     @mcp.tool(annotations=READ_ONLY, description=f"Search posts on X. {TURNED_OFF}")
     async def search_posts(

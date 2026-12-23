@@ -148,6 +148,19 @@ async def test_finds_a_user_by_id_when_fxtwitter_denies_the_handle(fx: FakeFxTwi
     assert len(fx.requests) == asked + 1, "the ID is remembered for a while"
 
 
+async def test_finds_the_id_wherever_the_handle_still_works(fx: FakeFxTwitter) -> None:
+    own = make_post("1")
+    fx.answers["/2/profile/jack/statuses"] = make_page([make_post("2", "ann"), own])
+    fx.answers[f"/2/profile/id:{own['author']['id']}/media"] = make_page([own])
+    assert (await fx.client.get_user("jack", "/media"))["results"] == [own]
+
+
+async def test_passes_on_that_a_user_is_suspended(fx: FakeFxTwitter) -> None:
+    fx.answers["/2/profile/jack"] = {"code": 404, "message": "User is suspended"}
+    with pytest.raises(FxTwitterError, match="User is suspended"):
+        await fx.client.get_user("jack")
+
+
 async def test_knows_the_ids_of_authors_it_has_seen(fx: FakeFxTwitter) -> None:
     reply = make_post("21", "ann")
     fx.answers["/2/conversation/20"] = {"code": 200, "status": make_post(), "replies": [reply]}
