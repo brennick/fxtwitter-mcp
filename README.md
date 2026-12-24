@@ -41,6 +41,23 @@ It creates a resource group called `fxtwitter-mcp-rg` in West US 2 with a contai
 
 To remove everything, delete the resource group.
 
+### Use your own domain
+
+This is optional. It gives the server a shorter address, and as of December 2026 it is the only way to change its logo in Claude. Claude [ignores the icon that a server sends](https://github.com/anthropics/claude-ai-mcp/issues/152) and shows the favicon of the main domain, so on Azure's address you get the Microsoft logo. On `fxtwitter.example.com` you get the icon of `example.com`.
+
+1. Deploy once without a domain.
+2. Add two DNS records. For `fxtwitter.example.com` they are:
+
+   | Type | Name | Value |
+   | --- | --- | --- |
+   | CNAME | `fxtwitter` | The host in the URL that the script printed, without `https://` and `/mcp` |
+   | TXT | `asuid.fxtwitter` | What `az containerapp show-custom-domain-verification-id` prints |
+
+   On Cloudflare, set the CNAME to DNS only. Azure cannot issue or renew the certificate through a proxy.
+3. Put `CUSTOM_DOMAIN=fxtwitter.example.com` in `.env` and run the script again. The first time takes about seven minutes, because Azure has to issue a certificate.
+
+Azure issues the certificate for free and renews it while both records are in place. The server only answers to one address, so a connector that uses the old one has to be removed and added again.
+
 ### What it costs
 
 The registry is about $5 a month. The app stops when nobody is using it, so it adds little on top, but the first call after a break has to wait for it to start. With `MIN_REPLICAS=1` it runs all the time, for about $8 a month more. These are West US 2 prices from December 2026.

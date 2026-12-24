@@ -23,11 +23,15 @@ param allowRegistration bool = false
 @description('0 stops the server when nobody uses it. 1 keeps it running.')
 param minReplicas int = 0
 
+@description('Your own hostname for the server, such as mcp.example.com. Its DNS records have to exist first. Empty uses the address that Azure gives.')
+param customDomain string = ''
+
 var resourceToken = uniqueString(resourceGroup().id, appName)
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 var shareName = 'state'
 var port = 8000
-var hostname = '${appName}.${environment.properties.defaultDomain}'
+var azureHostname = '${appName}.${environment.properties.defaultDomain}'
+var hostname = empty(customDomain) ? azureHostname : customDomain
 
 // Azure asks the container by its own address. The server only answers to its public hostname.
 var healthCheck = {
@@ -128,7 +132,7 @@ resource registryPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-resource app 'Microsoft.App/containerApps@2024-03-01' = {
+resource app 'Microsoft.App/containerApps@2025-07-01' = {
   name: appName
   location: location
   identity: {
@@ -146,6 +150,16 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: port
         transport: 'http'
         allowInsecure: false
+        // Auto binds the certificate below once Azure has issued it. The certificate cannot come
+        // first, because Azure only issues one for a hostname that an app already has.
+        customDomains: empty(customDomain)
+          ? []
+          : [
+              {
+                name: customDomain
+                bindingType: 'Auto'
+              }
+            ]
       }
       secrets: [
         {
@@ -231,6 +245,20 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
   }
   dependsOn: [
     registryPull
+  ]
+}
+
+// Free, and renewed by Azure for as long as the DNS records stay in place.
+resource certificate 'Microsoft.App/managedEnvironments/managedCertificates@2025-07-01' = if (!empty(customDomain)) {
+  parent: environment
+  name: '${appName}-cert-${uniqueString(customDomain)}'
+  location: location
+  properties: {
+    subjectName: customDomain
+    domainControlValidation: 'CNAME'
+  }
+  dependsOn: [
+    app
   ]
 }
 

@@ -32,6 +32,7 @@ export LOCATION="${LOCATION:-westus2}"
 export ACR_NAME="${ACR_NAME:-fxtwittermcp${SUBSCRIPTION_COMPACT:0:12}}"
 export ALLOW_REGISTRATION="${ALLOW_REGISTRATION:-false}"
 export MIN_REPLICAS="${MIN_REPLICAS:-0}"
+export CUSTOM_DOMAIN="${CUSTOM_DOMAIN:-}"
 export IMAGE="$ACR_NAME.azurecr.io/$APP_NAME:$IMAGE_TAG"
 
 echo "Deploying $APP_NAME to $RESOURCE_GROUP in $LOCATION"
