@@ -47,7 +47,9 @@ The registry is about $5 a month. The app stops when nobody is using it, so it a
 
 ## Add it to Claude
 
-In Claude, open Settings, then Connectors, choose Add custom connector and paste the URL that the script printed. It ends in `/mcp`. Claude opens a page that asks for your approval password.
+In Claude, open Settings, then Connectors, choose Add custom connector and paste the URL that the script printed. It ends in `/mcp`. Claude fills in a name based on the address, such as "Azurecontainerapps MCP". Change it to something like "FxTwitter" before you add the connector, because renaming it later means removing it and adding it again.
+
+Claude then opens a page that asks for your approval password.
 
 Then paste an x.com link into a chat and ask about it.
 
