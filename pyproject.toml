@@ -3,6 +3,7 @@ name = "fxtwitter-mcp"
 version = "0.1.0"
 description = "Remote MCP server that reads X posts through the FxTwitter API"
 readme = "README.md"
+license = "MIT"
 authors = [{ name = "Conner Brennick" }]
 requires-python = ">=3.11"
 dependencies = [

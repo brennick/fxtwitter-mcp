@@ -4,6 +4,8 @@ An MCP server that lets Claude read X posts without opening a browser. It covers
 
 It only reads. It cannot post, like or follow, and it sees only what is public.
 
+This is an unofficial project. It is not affiliated with FxEmbed or X.
+
 ## Tools
 
 | Tool | What it returns |
@@ -85,3 +87,7 @@ Then in a second terminal, from the same folder:
 ```sh
 .venv/bin/fastmcp call http://127.0.0.1:8000/mcp get_post post=https://x.com/jack/status/20 --auth oauth
 ```
+
+## License
+
+[MIT](LICENSE)

@@ -12,6 +12,9 @@ from fxtwitter_mcp.server import create_server
 pytestmark = pytest.mark.live
 
 FIRST_POST = "https://x.com/jack/status/20"
+# IDs, because FxTwitter does not reliably find users by handle.
+NASA = "id:11348282"
+JACK = "id:12"
 
 
 async def call(tool: str, **arguments: Any) -> Json:
@@ -43,7 +46,7 @@ async def test_article_in_full() -> None:
 
 
 async def test_user_posts() -> None:
-    page = await call("get_user_posts", user="NASA", limit=5)
+    page = await call("get_user_posts", user=NASA, limit=5)
     assert page["results"]
     for post in page["results"]:
         assert "(@NASA)" in post["author"] or post["reposted_by"] == "NASA"
@@ -53,9 +56,9 @@ async def test_user_posts() -> None:
     ("tool", "arguments"),
     [
         ("get_reposters", {"post": FIRST_POST}),
-        ("get_user_media", {"user": "NASA"}),
-        ("get_followers", {"user": "NASA"}),
-        ("get_following", {"user": "NASA"}),
+        ("get_user_media", {"user": NASA}),
+        ("get_followers", {"user": NASA}),
+        ("get_following", {"user": NASA}),
     ],
 )
 async def test_lists(tool: str, arguments: Json) -> None:
@@ -65,9 +68,8 @@ async def test_lists(tool: str, arguments: Json) -> None:
 
 
 async def test_profile_and_trends() -> None:
-    # By ID, because FxTwitter does not reliably find users by handle.
-    assert (await call("get_profile", user="id:12"))["screen_name"] == "jack"
-    assert (await call("get_account_about", user="jack"))["about_account"]["based_in"]
+    assert (await call("get_profile", user=JACK))["screen_name"] == "jack"
+    assert (await call("get_account_about", user=JACK))["about_account"]["based_in"]
     trends = await call("get_trends", limit=3)
     assert trends["trends"] or trends["note"]
 
