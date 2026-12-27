@@ -33,6 +33,8 @@ export ACR_NAME="${ACR_NAME:-fxtwittermcp${SUBSCRIPTION_COMPACT:0:12}}"
 export ALLOW_REGISTRATION="${ALLOW_REGISTRATION:-false}"
 export MIN_REPLICAS="${MIN_REPLICAS:-0}"
 export CUSTOM_DOMAIN="${CUSTOM_DOMAIN:-}"
+export CLAUDE_ONLY="${CLAUDE_ONLY:-false}"
+export SIGN_IN_IPS="${SIGN_IN_IPS:-}"
 export IMAGE="$ACR_NAME.azurecr.io/$APP_NAME:$IMAGE_TAG"
 
 echo "Deploying $APP_NAME to $RESOURCE_GROUP in $LOCATION"
@@ -54,8 +56,18 @@ MCP_URL="$(az deployment group create \
   --output tsv)"
 
 echo "Waiting for the server to answer"
-curl --fail --silent --show-error --output /dev/null \
-  --retry 20 --retry-delay 5 --retry-all-errors "${MCP_URL%/mcp}/health"
+for _ in {1..20}; do
+  STATUS="$(curl --silent --max-time 60 --output /dev/null --write-out '%{http_code}' "${MCP_URL%/mcp}/health" || true)"
+  [[ "$STATUS" == 200 || ("$STATUS" == 403 && "$CLAUDE_ONLY" == true) ]] && break
+  sleep 5
+done
+if [[ "$STATUS" == 403 && "$CLAUDE_ONLY" == true ]]; then
+  echo "Azure turns this computer away, because its address is not in SIGN_IN_IPS."
+  echo "Claude can connect, but you cannot open the approval page from here."
+elif [[ "$STATUS" != 200 ]]; then
+  echo "The server does not answer. Its health check returned $STATUS." >&2
+  exit 1
+fi
 
 echo "Ready. Add this URL to Claude as a custom connector:"
 echo "$MCP_URL"

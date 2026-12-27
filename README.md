@@ -58,6 +58,21 @@ This is optional. It gives the server a shorter address, and as of December 2026
 
 Azure issues the certificate for free and renews it while both records are in place. The server only answers to one address, so a connector that uses the old one has to be removed and added again.
 
+### Let in only Claude
+
+This is optional. Put these in `.env` and run the script again:
+
+```sh
+CLAUDE_ONLY=true
+SIGN_IN_IPS=203.0.113.7
+```
+
+Azure then turns away everyone except [the addresses Claude connects from](https://platform.claude.com/docs/en/api/ip-addresses) and yours. The approval page opens in your own browser, so `SIGN_IN_IPS` needs the public IPv4 address of your network. Separate several with commas. If your address changes, connections you already approved keep working, but you have to update it before you can approve one again.
+
+- Every Claude customer shares Claude's addresses, so you still need the password.
+- An MCP client that connects from your own computer, not through Claude's servers, only gets in from an address in `SIGN_IN_IPS`.
+- With your own domain, [DigiCert's addresses](https://knowledge.digicert.com/alerts/ip-address-domain-validation) are let in too, because Azure cannot renew the certificate otherwise. DigiCert adds addresses now and then. They are in `infra/main.bicep`, so check that list if a renewal fails.
+
 ### What it costs
 
 The registry is about $5 a month. The app stops when nobody is using it, so it adds little on top, but the first call after a break has to wait for it to start. With `MIN_REPLICAS=1` it runs all the time, for about $8 a month more. These are West US 2 prices from December 2026.

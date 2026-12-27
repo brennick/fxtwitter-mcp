@@ -26,12 +26,47 @@ param minReplicas int = 0
 @description('Your own hostname for the server, such as mcp.example.com. Its DNS records have to exist first. Empty uses the address that Azure gives.')
 param customDomain string = ''
 
+@description('Let in only Claude and signInIps. Azure turns everyone else away before they reach the server.')
+param claudeOnly bool = false
+
+@description('Your own public IPv4 addresses or ranges. The approval page opens in your browser, so with claudeOnly you can only sign in from these.')
+param signInIps array = []
+
 var resourceToken = uniqueString(resourceGroup().id, appName)
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 var shareName = 'state'
 var port = 8000
 var azureHostname = '${appName}.${environment.properties.defaultDomain}'
 var hostname = empty(customDomain) ? azureHostname : customDomain
+
+// Where Claude's connectors call from: https://platform.claude.com/docs/en/api/ip-addresses
+var claudeIps = [
+  '160.79.104.0/21'
+  '153.61.216.0/21'
+]
+
+// Azure only issues and renews the certificate of your own domain if DigiCert can reach the app:
+// https://knowledge.digicert.com/alerts/ip-address-domain-validation
+var digicertIps = [
+  '13.58.90.0/32'
+  '18.193.239.14/32'
+  '52.17.48.104/32'
+  '52.78.185.62/32'
+  '52.197.215.146/32'
+  '54.185.245.130/32'
+  '54.227.165.213/32'
+  '54.241.89.140/32'
+  '202.65.16.4/32'
+  '216.168.240.4/32'
+  '216.168.247.9/32'
+  '216.168.249.9/32'
+]
+
+var allowedIps = concat(
+  map(claudeIps, (ip, i) => { name: 'claude-${i}', ipAddressRange: ip }),
+  map(empty(customDomain) ? [] : digicertIps, (ip, i) => { name: 'digicert-${i}', ipAddressRange: ip }),
+  map(signInIps, (ip, i) => { name: 'sign-in-${i}', ipAddressRange: contains(ip, '/') ? ip : '${ip}/32' })
+)
 
 // Azure asks the container by its own address. The server only answers to its public hostname.
 var healthCheck = {
@@ -150,6 +185,8 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
         targetPort: port
         transport: 'http'
         allowInsecure: false
+        // One allow rule shuts out every address that no rule allows. No rules let everyone in.
+        ipSecurityRestrictions: map(claudeOnly ? allowedIps : [], rule => union(rule, { action: 'Allow' }))
         // Auto binds the certificate below once Azure has issued it. The certificate cannot come
         // first, because Azure only issues one for a hostname that an app already has.
         customDomains: empty(customDomain)
