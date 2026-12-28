@@ -8,7 +8,7 @@ authors = [{ name = "Conner Brennick" }]
 requires-python = ">=3.11"
 dependencies = [
     # OAuth sign-in. Pinned to a commit: move it forward deliberately and rerun the tests.
-    "mcp-oauth-starter @ https://github.com/brennick/mcp-oauth-starter/archive/1cd680fd198d0f4048d165f950242e14c8ae7d36.tar.gz",
+    "mcp-oauth-starter @ https://github.com/brennick/mcp-oauth-starter/archive/1928a9098b649f559d31c29059ce838519b73586.tar.gz",
     "fastmcp>=4.2,<4.3",
     "httpx2>=2.10",
     "pydantic>=2.12",
