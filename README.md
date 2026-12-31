@@ -4,8 +4,6 @@ An MCP server that lets Claude read X posts without opening a browser. It covers
 
 It only reads. It cannot post, like or follow, and it sees only what is public.
 
-This is an unofficial project. It is not affiliated with FxEmbed or X.
-
 ## Tools
 
 | Tool | What it returns |
