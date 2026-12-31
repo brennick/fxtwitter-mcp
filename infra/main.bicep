@@ -26,10 +26,13 @@ param minReplicas int = 0
 @description('Your own hostname for the server, such as mcp.example.com. Its DNS records have to exist first. Empty uses the address that Azure gives.')
 param customDomain string = ''
 
-@description('Let in only Claude and signInIps. Azure turns everyone else away before they reach the server.')
-param claudeOnly bool = false
+@description('Limit ingress to Claude, the optional ChatGPT ranges, sign-in addresses and certificate validation.')
+param restrictIngress bool = false
 
-@description('Your own public IPv4 addresses or ranges. The approval page opens in your browser, so with claudeOnly you can only sign in from these.')
+@description('ChatGPT connector IPv4 ranges from the OpenAI feed, if enabled.')
+param chatgptIps array = []
+
+@description('Your own public IPv4 addresses or ranges for browser approvals and local MCP clients.')
 param signInIps array = []
 
 var resourceToken = uniqueString(resourceGroup().id, appName)
@@ -64,6 +67,7 @@ var digicertIps = [
 
 var allowedIps = concat(
   map(claudeIps, (ip, i) => { name: 'claude-${i}', ipAddressRange: ip }),
+  map(chatgptIps, (ip, i) => { name: 'chatgpt-${i}', ipAddressRange: ip }),
   map(empty(customDomain) ? [] : digicertIps, (ip, i) => { name: 'digicert-${i}', ipAddressRange: ip }),
   map(signInIps, (ip, i) => { name: 'sign-in-${i}', ipAddressRange: contains(ip, '/') ? ip : '${ip}/32' })
 )
@@ -186,7 +190,7 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
         transport: 'http'
         allowInsecure: false
         // One allow rule shuts out every address that no rule allows. No rules let everyone in.
-        ipSecurityRestrictions: map(claudeOnly ? allowedIps : [], rule => union(rule, { action: 'Allow' }))
+        ipSecurityRestrictions: map(restrictIngress ? allowedIps : [], rule => union(rule, { action: 'Allow' }))
         // Auto binds the certificate below once Azure has issued it. The certificate cannot come
         // first, because Azure only issues one for a hostname that an app already has.
         customDomains: empty(customDomain)

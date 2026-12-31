@@ -1,6 +1,6 @@
 # fxtwitter-mcp
 
-An MCP server that lets Claude read X posts without opening a browser. It covers the whole [FxTwitter API](https://docs.fxembed.com/api/twitter/), runs on Azure Container Apps, and only lets in apps that you approve with a password. Sign-in comes from [mcp-oauth-starter](https://github.com/brennick/mcp-oauth-starter).
+An MCP server that lets Claude, ChatGPT and Codex read X posts without opening a browser. It covers the whole [FxTwitter API](https://docs.fxembed.com/api/twitter/), runs on Azure Container Apps, and only lets in apps that you approve with a password. Sign-in comes from [mcp-oauth-starter](https://github.com/brennick/mcp-oauth-starter).
 
 It only reads. It cannot post, like or follow, and it sees only what is public.
 
@@ -56,19 +56,20 @@ This is optional. It gives the server a shorter address, and as of December 2026
 
 Azure issues the certificate for free and renews it while both records are in place. The server only answers to one address, so a connector that uses the old one has to be removed and added again.
 
-### Let in only Claude
+### Restrict which networks can connect
 
 This is optional. Put these in `.env` and run the script again:
 
 ```sh
-CLAUDE_ONLY=true
+RESTRICT_INGRESS=true
 SIGN_IN_IPS=203.0.113.7
 ```
 
-Azure then turns away everyone except [the addresses Claude connects from](https://platform.claude.com/docs/en/api/ip-addresses) and yours. The approval page opens in your own browser, so `SIGN_IN_IPS` needs the public IPv4 address of your network. Separate several with commas. If your address changes, connections you already approved keep working, but you have to update it before you can approve one again.
+Azure then allows [Claude's addresses](https://platform.claude.com/docs/en/api/ip-addresses) and your networks. Existing deployments can keep `CLAUDE_ONLY=true` as the old name for `RESTRICT_INGRESS=true`. Replace the example IP with the public IPv4 address of the network you use to approve connections. Include any other networks where you run Codex locally, separated by commas.
 
-- Every Claude customer shares Claude's addresses, so you still need the password.
-- An MCP client that connects from your own computer, not through Claude's servers, only gets in from an address in `SIGN_IN_IPS`.
+To include ChatGPT, also set `ALLOW_CHATGPT=true` in `.env`. Each deploy uses curl and Python 3 to fetch and check [OpenAI's connector ranges](https://developers.openai.com/api/docs/guides/ip-addresses). Run the script again if OpenAI changes its ranges. A failed download stops the deploy before it changes Azure.
+
+- Other users of each service share its network addresses. Each new connection still needs your approval password.
 - With your own domain, [DigiCert's addresses](https://knowledge.digicert.com/alerts/ip-address-domain-validation) are let in too, because Azure cannot renew the certificate otherwise. DigiCert adds addresses now and then. They are in `infra/main.bicep`, so check that list if a renewal fails.
 
 ### What it costs
@@ -82,6 +83,20 @@ In Claude, open Settings, then Connectors, choose Add custom connector and paste
 Claude then opens a page that asks for your approval password.
 
 Then paste an x.com link into a chat and ask about it.
+
+## Add it to ChatGPT
+
+In [ChatGPT Plugins](https://chatgpt.com/plugins), choose **+** and **Add custom MCP server**. Enter a name and description, paste the HTTPS URL ending in `/mcp`, and choose OAuth. If asked for a registration method, select Client ID Metadata Document (CIMD). Create and install the plugin, then approve it on your server's sign-in page. See [OpenAI's setup guide](https://developers.openai.com/plugins/deploy/connect-chatgpt).
+
+## Add it to Codex
+
+Replace the example URL with the one printed by the deploy script.
+
+```sh
+codex mcp add fxtwitter --url https://fxtwitter.example.com/mcp --oauth-client-registration cimd
+```
+
+Approve the connection in your browser. If sign-in doesn't open automatically, run `codex mcp login fxtwitter`. Check `codex mcp list` for OAuth status. In a new session, ask FxTwitter to read `https://x.com/jack/status/20`.
 
 ## Known limits
 
